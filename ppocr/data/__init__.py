@@ -80,6 +80,15 @@ def set_signal_handlers():
             signal.signal(signal.SIGTERM, term_mp)
 
 
+def _has_dynamic_width(transforms):
+    for t in transforms:
+        if isinstance(t, dict) and "RecResizeImg" in t:
+            shape = t["RecResizeImg"].get("image_shape", [])
+            if len(shape) >= 3 and shape[-1] == -1:
+                return True
+    return False
+
+
 def build_dataloader(config, mode, device, logger, seed=None):
     config = copy.deepcopy(config)
 
@@ -135,9 +144,13 @@ def build_dataloader(config, mode, device, logger, seed=None):
         )
 
     if "collate_fn" in loader_config:
-        from . import collate_fn
+        from . import collate_fn as collate_fn_mod
 
-        collate_fn = getattr(collate_fn, loader_config["collate_fn"])()
+        collate_fn = getattr(collate_fn_mod, loader_config["collate_fn"])()
+    elif _has_dynamic_width(config[mode].get("dataset", {}).get("transforms", [])):
+        from .collate_fn import DynamicWidthCollator
+
+        collate_fn = DynamicWidthCollator()
     else:
         collate_fn = None
     data_loader = DataLoader(

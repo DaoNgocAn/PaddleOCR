@@ -154,7 +154,7 @@ class BaseRecLabelEncode(object):
                     [sum(text_lengths)] = [text_index_0 + text_index_1 + ... + text_index_(n - 1)]
             length: length of each text. [batch_size]
         """
-        if len(text) == 0 or len(text) > self.max_text_len:
+        if len(text) == 0 or (self.max_text_len != -1 and len(text) > self.max_text_len):
             return None
         if self.lower:
             text = text.lower()
@@ -186,7 +186,8 @@ class CTCLabelEncode(BaseRecLabelEncode):
         if text is None:
             return None
         data["length"] = np.array(len(text))
-        text = text + [0] * (self.max_text_len - len(text))
+        if self.max_text_len != -1:
+            text = text + [0] * (self.max_text_len - len(text))
         data["label"] = np.array(text)
 
         label = [0] * len(self.character)
@@ -1718,7 +1719,7 @@ class CPPDLabelEncode(BaseRecLabelEncode):
 
     def encode(self, text):
         """ """
-        if len(text) == 0 or len(text) > self.max_text_len:
+        if len(text) == 0 or (self.max_text_len != -1 and len(text) > self.max_text_len):
             return None, None, None
         if self.lower:
             text = text.lower()
@@ -1749,7 +1750,7 @@ class CPPDLabelEncode(BaseRecLabelEncode):
 
     def encodech(self, text):
         """ """
-        if len(text) == 0 or len(text) > self.max_text_len:
+        if len(text) == 0 or (self.max_text_len != -1 and len(text) > self.max_text_len):
             return None, None, None
         if self.lower:
             text = text.lower()

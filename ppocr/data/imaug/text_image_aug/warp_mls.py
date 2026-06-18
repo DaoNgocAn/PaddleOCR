@@ -157,8 +157,8 @@ class WarpMLS:
                     self.rdy[ni, j],
                     self.rdy[ni, nj],
                 )
-                nx = j + dj + delta_x * self.trans_ratio
-                ny = i + di + delta_y * self.trans_ratio
+                nx = np.asarray(j + dj + delta_x * self.trans_ratio, dtype=np.float64)
+                ny = np.asarray(i + di + delta_y * self.trans_ratio, dtype=np.float64)
                 nx = np.clip(nx, 0, src_w - 1)
                 ny = np.clip(ny, 0, src_h - 1)
                 nxi = np.array(np.floor(nx), dtype=np.int32)

@@ -394,48 +394,52 @@ class SimpleDataSet(Dataset):
         return ext_data
 
     def __getitem__(self, idx):
-        if self._index_map is not None:
-            self._ensure_index_map()
-            file_idx = self._index_map[idx]
-            data_line = self._all_lines[file_idx]
-        else:
-            file_idx = self.data_idx_order_list[idx]
-            data_line = self.data_lines[file_idx]
-        try:
-            data_line = data_line.decode("utf-8")
-            substr = data_line.strip("\n").split(self.delimiter)
-            file_name = substr[0]
-            file_name = self._try_parse_filename_list(file_name)
-            label = substr[1]
-            img_path = (
-                file_name
-                if file_name.startswith("http://") or file_name.startswith("https://")
-                else os.path.join(self.data_dir, file_name)
-            )
-            data = {"img_path": img_path, "label": label}
-            if not _img_path_exists(img_path):
-                raise Exception("{} does not exist!".format(img_path))
-            data["image"] = _load_image_bytes(img_path)
-            data["ext_data"] = self.get_ext_data()
-            data["filename"] = data["img_path"]
-            data["epoch"] = self._shared_epoch.value
-            outs = transform(data, self.ops)
-        except:
-            self.logger.error(
-                "When parsing line {}, error happened with msg: {}".format(
-                    data_line, traceback.format_exc()
+        max_retries = 50
+        for _ in range(max_retries):
+            if self._index_map is not None:
+                self._ensure_index_map()
+                file_idx = self._index_map[idx]
+                data_line = self._all_lines[file_idx]
+            else:
+                file_idx = self.data_idx_order_list[idx]
+                data_line = self.data_lines[file_idx]
+            try:
+                data_line = data_line.decode("utf-8")
+                substr = data_line.strip("\n").split(self.delimiter)
+                file_name = substr[0]
+                file_name = self._try_parse_filename_list(file_name)
+                label = substr[1]
+                img_path = (
+                    file_name
+                    if file_name.startswith("http://")
+                    or file_name.startswith("https://")
+                    else os.path.join(self.data_dir, file_name)
                 )
-            )
-            outs = None
-        if outs is None:
-            # during evaluation, we should fix the idx to get same results for many times of evaluation.
-            rnd_idx = (
+                data = {"img_path": img_path, "label": label}
+                if not _img_path_exists(img_path):
+                    raise Exception("{} does not exist!".format(img_path))
+                data["image"] = _load_image_bytes(img_path)
+                data["ext_data"] = self.get_ext_data()
+                data["filename"] = data["img_path"]
+                data["epoch"] = self._shared_epoch.value
+                outs = transform(data, self.ops)
+            except:
+                self.logger.error(
+                    "When parsing line {}, error happened with msg: {}".format(
+                        data_line, traceback.format_exc()
+                    )
+                )
+                outs = None
+            if outs is not None:
+                return outs
+            idx = (
                 np.random.randint(self.__len__())
                 if self.mode == "train"
                 else (idx + 1) % self.__len__()
             )
-            return self.__getitem__(rnd_idx)
-        return outs
+        raise RuntimeError(
+            "Failed to get a valid sample after {} retries".format(max_retries)
+        )
 
     def __len__(self):
         if self._index_map is not None:

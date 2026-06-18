@@ -637,7 +637,7 @@ def resize_norm_img(img, image_shape, padding=True, interpolation=cv2.INTER_LINE
         resized_w = imgW
     else:
         ratio = w / float(h)
-        if math.ceil(imgH * ratio) > imgW:
+        if math.ceil(imgH * ratio) > imgW and imgW != -1:
             resized_w = imgW
         else:
             resized_w = int(math.ceil(imgH * ratio))
@@ -650,8 +650,12 @@ def resize_norm_img(img, image_shape, padding=True, interpolation=cv2.INTER_LINE
         resized_image = resized_image.transpose((2, 0, 1)) / 255
     resized_image -= 0.5
     resized_image /= 0.5
-    padding_im = np.zeros((imgC, imgH, imgW), dtype=np.float32)
-    padding_im[:, :, 0:resized_w] = resized_image
+    if imgW != -1:
+        padding_im = np.zeros((imgC, imgH, imgW), dtype=np.float32)
+        padding_im[:, :, 0:resized_w] = resized_image
+    else:
+        padding_im = resized_image
+        imgW = resized_w
     valid_ratio = min(1.0, float(resized_w / imgW))
     return padding_im, valid_ratio
 

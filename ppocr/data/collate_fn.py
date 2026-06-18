@@ -171,3 +171,53 @@ class UniMERNetCollator(object):
             labels[i][:l] = proper_items[i][1]
             label_masks[i][:l] = proper_items[i][2]
         return images, labels, label_masks
+
+
+class DynamicWidthCollator(object):
+    """Collator for recognition with dynamic image width (image_shape width=-1).
+
+    Pads images to the max width in the batch (rounded up to a multiple of 32),
+    and pads labels to the max label length in the batch.
+
+    Expects each sample to be a list: [image, label, length, valid_ratio]
+    or [image, label, label_sar, length, valid_ratio] for multi-head models.
+    """
+
+    def __call__(self, batch):
+        sample = batch[0]
+        use_sar_label = len(sample) == 5
+        imgs = [s[0] for s in batch]
+        texts_ctc = [s[1] for s in batch]
+        texts_sar = [s[2] for s in batch] if use_sar_label else None
+        lengths = [s[-2] for s in batch]
+        ratios = [s[-1] for s in batch]
+
+        w_max = max(img.shape[2] for img in imgs)
+        h = imgs[0].shape[1]
+        c = imgs[0].shape[0]
+        b = len(imgs)
+        w_max = w_max // 32 * 32 + 32
+
+        batch_img = np.zeros((b, c, h, w_max), dtype=np.float32)
+        for i, img in enumerate(imgs):
+            batch_img[i, :, :, : img.shape[2]] = img
+
+        lengths = np.array(lengths)
+        ratios = np.array(ratios)
+        max_text_ctc_len = max(len(t) for t in texts_ctc)
+        batch_text_ctc = np.zeros(
+            (b, max_text_ctc_len), dtype=texts_ctc[0].dtype
+        )
+        for i, text in enumerate(texts_ctc):
+            batch_text_ctc[i, : text.shape[0]] = text
+
+        if not use_sar_label:
+            return [batch_img, batch_text_ctc, lengths, ratios]
+
+        max_text_sar_len = max(len(t) for t in texts_sar)
+        batch_text_sar = np.zeros(
+            (b, max_text_sar_len), dtype=texts_sar[0].dtype
+        )
+        for i, text in enumerate(texts_sar):
+            batch_text_sar[i, : text.shape[0]] = text
+        return [batch_img, batch_text_ctc, batch_text_sar, lengths, ratios]
